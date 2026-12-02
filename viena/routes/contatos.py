@@ -1,4 +1,7 @@
 
+import logging
+from typing import Optional
+
 from fastapi import APIRouter, HTTPException, Depends
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from supabase import create_client
@@ -9,13 +12,22 @@ from models.contato import ContatoCadastro, ContatoAtualizacao
 
 router = APIRouter(prefix="/contatos", tags=["Contatos"])
 
-security = HTTPBearer()
+security = HTTPBearer(auto_error=False)
+
+logger = logging.getLogger(__name__)
 
 
 # AUTENTICAÇÃO
 def obter_usuario(
-    credenciais: HTTPAuthorizationCredentials = Depends(security)
+    credenciais: Optional[HTTPAuthorizationCredentials] = Depends(security)
 ):
+    if not credenciais or not credenciais.credentials:
+        raise HTTPException(
+            status_code=401,
+            detail="Usuário não autenticado",
+            headers={"WWW-Authenticate": "Bearer"}
+        )
+
     token = credenciais.credentials
 
     try:
@@ -36,8 +48,8 @@ def obter_usuario(
     except HTTPException:
         raise
 
-    except Exception as erro:
-        print("ERRO NA AUTENTICAÇÃO:", repr(erro))
+    except Exception:
+        logger.warning("Falha na validação de autenticação.")
 
         raise HTTPException(
             status_code=401,
@@ -65,8 +77,8 @@ def cadastrar_contato(
             "contato": resposta.data
         }
 
-    except Exception as erro:
-        print("ERRO AO CADASTRAR CONTATO:", repr(erro))
+    except Exception:
+        logger.error("Falha ao cadastrar contato.")
 
         raise HTTPException(
             status_code=400,
@@ -91,8 +103,8 @@ def listar_contatos(
 
         return resposta.data
 
-    except Exception as erro:
-        print("ERRO AO LISTAR CONTATOS:", repr(erro))
+    except Exception:
+        logger.error("Falha ao listar contatos.")
 
         raise HTTPException(
             status_code=400,
@@ -136,8 +148,8 @@ def editar_contato(
     except HTTPException:
         raise
 
-    except Exception as erro:
-        print("ERRO AO EDITAR CONTATO:", repr(erro))
+    except Exception:
+        logger.error("Falha ao editar contato.")
 
         raise HTTPException(
             status_code=400,
@@ -176,8 +188,8 @@ def excluir_contato(
     except HTTPException:
         raise
 
-    except Exception as erro:
-        print("ERRO AO EXCLUIR CONTATO:", repr(erro))
+    except Exception:
+        logger.error("Falha ao excluir contato.")
 
         raise HTTPException(
             status_code=400,

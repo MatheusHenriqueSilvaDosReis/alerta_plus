@@ -1,20 +1,26 @@
 
+import logging
+
 from fastapi import APIRouter, HTTPException
 from models.usuario import UsuarioCadastro, LoginUsuario
 from database import supabase
 
 router = APIRouter()
 
+logger = logging.getLogger(__name__)
+
 
 @router.post("/cadastro", status_code=201)
 def cadastrar_usuario(usuario: UsuarioCadastro):
     try:
+        email = usuario.email.strip()
+
         resposta = supabase.auth.sign_up({
-            "email": usuario.email,
+            "email": email,
             "password": usuario.senha,
             "options": {
                 "data": {
-                    "nome": usuario.nome
+                    "nome": usuario.nome.strip()
                 }
             }
         })
@@ -30,15 +36,15 @@ def cadastrar_usuario(usuario: UsuarioCadastro):
             "usuario": {
                 "id": str(resposta.user.id),
                 "email": resposta.user.email,
-                "nome": usuario.nome
+                "nome": usuario.nome.strip()
             }
         }
 
     except HTTPException:
         raise
 
-    except Exception as erro:
-        print("ERRO REAL NO CADASTRO:", repr(erro))
+    except Exception:
+        logger.error("Falha ao realizar cadastro de usuário.")
 
         raise HTTPException(
             status_code=400,
@@ -57,7 +63,7 @@ def fazer_login(dados: LoginUsuario):
         if not resposta.user or not resposta.session:
             raise HTTPException(
                 status_code=401,
-                detail="Não foi possível autenticar. Verifique seu e-mail e senha."
+                detail="Não foi possível autenticar. Verifique suas credenciais."
             )
 
         return {
@@ -73,10 +79,10 @@ def fazer_login(dados: LoginUsuario):
     except HTTPException:
         raise
 
-    except Exception as erro:
-        print("ERRO REAL NO LOGIN:", repr(erro))
+    except Exception:
+        logger.warning("Falha durante tentativa de autenticação.")
 
         raise HTTPException(
             status_code=401,
-            detail="Falha na autenticação. Verifique o e-mail, a senha e a confirmação da conta."
+            detail="Falha na autenticação. Verifique suas credenciais e a confirmação da conta."
         )
